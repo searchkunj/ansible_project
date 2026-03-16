@@ -1,0 +1,60 @@
+---
+
+- name: Create report directory
+  file:
+    path: /tmp/server_health
+    state: directory
+    mode: '0755'
+
+- name: Get uptime
+  command: uptime
+  register: uptime_output
+
+- name: Get disk usage
+  shell: df -h
+  register: disk_usage
+
+- name: Get mount points
+  shell: mount
+  register: mount_points
+
+- name: Collect fstab
+  shell: cat /etc/fstab
+  register: fstab_output
+
+- name: Backup passwd file
+  copy:
+    src: /etc/passwd
+    dest: /tmp/server_health/passwd_backup
+    remote_src: yes
+
+- name: Collect top 10 CPU processes
+  shell: ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%cpu | head -10
+  register: top_cpu
+
+- name: Collect top 10 memory processes
+  shell: ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%mem | head -10
+  register: top_mem
+
+- name: Collect memory info
+  shell: free -m
+  register: memory_info
+
+- name: Collect system logs
+  shell: tail -100 /var/log/messages
+  register: messages_log
+  ignore_errors: yes
+
+- name: Collect dmesg logs
+  shell: dmesg -T | tail -100
+  register: dmesg_log
+
+- name: Collect audit logs
+  shell: tail -100 /var/log/audit/audit.log
+  register: audit_log
+  ignore_errors: yes
+
+- name: Generate health report
+  template:
+    src: report.j2
+    dest: /tmp/server_health/health_report.txt
